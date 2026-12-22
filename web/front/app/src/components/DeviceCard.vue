@@ -2,11 +2,14 @@
   <router-link :to="{ name: 'device', params: { id: device.id } }" :class="['instrument', device.state]">
     <div class="topline">
       <span class="family"><v-icon size="18">{{ station ? 'mdi-microscope' : 'mdi-chip' }}</v-icon>
-        {{ familyName(device) }}<strong v-if="status.demo" class="ms-2 text-primary">ДЕМО</strong></span>
+        {{ familyName(device) }}</span>
       <StateChip :device="device" />
     </div>
-    <h2>{{ device.name }}</h2>
-    <p class="location">{{ device.location || device.description || 'Место не указано' }}</p>
+    <h2>{{ deviceTitle(device) }}</h2>
+    <p class="location">
+      <template v-if="status.demo">{{ ['Виртуальный прибор', device.location || device.description].filter(Boolean).join(' · ') }}</template>
+      <template v-else>{{ device.location || device.description || 'Место не указано' }}</template>
+    </p>
     <div class="readings" v-if="reading">
       <div v-for="m in values" :key="m.title">
         <small>{{ m.title }}</small>
@@ -34,7 +37,7 @@
 <script setup>
 import { computed } from 'vue'
 import StateChip from '@/components/StateChip.vue'
-import { family, familyName, displayValue } from '@/common/telemetry'
+import { deviceTitle, family, familyName, displayValue } from '@/common/telemetry'
 import { timeAgo, wifiQuality } from '@/common/helpers/format'
 const props = defineProps({device: {type: Object, required: true}, now: Number})
 const status = computed(() => props.device.status || {})

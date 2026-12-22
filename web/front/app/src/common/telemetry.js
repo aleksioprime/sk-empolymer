@@ -21,3 +21,13 @@ export const metrics = [
 
 export const displayValue = (n) => Number.isFinite(n)
   ? n.toLocaleString('ru-RU', {maximumFractionDigits: 4}) : '—'
+
+const virtualNames = new Map([
+  ['virtual', 'Датчик № 1'],
+  ['demo-esp', 'Датчик № 2'],
+  ['demo-station', 'Станция № 3'],
+])
+
+export function deviceTitle(device) {
+  return device.status?.demo ? (virtualNames.get(device.name) ?? device.name) : device.name
+}

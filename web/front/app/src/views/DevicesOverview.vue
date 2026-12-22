@@ -67,7 +67,7 @@ import MqttAccess from '@/components/MqttAccess.vue'
 import DeviceFormDialog from '@/components/DeviceFormDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDeviceStore } from '@/stores/device'
-import { family } from '@/common/telemetry'
+import { deviceTitle, family } from '@/common/telemetry'
 import { sortDevices } from '@/common/deviceState'
 import { timeAgo } from '@/common/helpers/format'
 import { useNow } from '@/composables/useNow'
@@ -82,7 +82,7 @@ const formOpen = ref(false)
 const filter = ref('all')
 const search = ref('')
 const kind = ref('all')
-const kinds = { all: 'Все типы', station: 'Станции', esp: 'ESP', demo: 'Демо', real: 'Реальные' }
+const kinds = { all: 'Все типы', station: 'Станции', esp: 'ESP', demo: 'Виртуальные', real: 'Реальные' }
 
 const tiles = computed(() => {
   const s = deviceStore.summary
@@ -103,7 +103,7 @@ const visible = computed(() => {
     if (filter.value === 'online' && !d.online) return false
     if (['warning', 'offline'].includes(filter.value) && d.state !== filter.value) return false
     if (!query) return true
-    return [d.name, d.description, d.location].some((text) => text?.toLowerCase().includes(query))
+    return [deviceTitle(d), d.name, d.description, d.location].some((text) => text?.toLowerCase().includes(query))
   })
 })
 </script>
