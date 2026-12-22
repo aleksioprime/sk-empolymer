@@ -7,6 +7,7 @@
       </div>
     </div>
     <v-spacer />
+    <MqttAccess v-if="canEdit" />
     <v-btn v-if="canEdit" color="primary" variant="flat" prepend-icon="mdi-plus" @click="formOpen = true">
       Добавить устройство
     </v-btn>
@@ -62,6 +63,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import DeviceCard from '@/components/DeviceCard.vue'
+import MqttAccess from '@/components/MqttAccess.vue'
 import DeviceFormDialog from '@/components/DeviceFormDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDeviceStore } from '@/stores/device'
@@ -80,7 +82,7 @@ const formOpen = ref(false)
 const filter = ref('all')
 const search = ref('')
 const kind = ref('all')
-const kinds = { all: 'Все типы', station: 'Станции', esp: 'ESP' }
+const kinds = { all: 'Все типы', station: 'Станции', esp: 'ESP', demo: 'Демо', real: 'Реальные' }
 
 const tiles = computed(() => {
   const s = deviceStore.summary
@@ -95,7 +97,9 @@ const tiles = computed(() => {
 const visible = computed(() => {
   const query = (search.value || '').trim().toLowerCase()
   return sortDevices(deviceStore.devices).filter((d) => {
-    if (kind.value !== 'all' && family(d) !== kind.value) return false
+    if (kind.value === 'demo' && !d.status?.demo) return false
+    if (kind.value === 'real' && d.status?.demo) return false
+    if (['esp','station'].includes(kind.value) && family(d) !== kind.value) return false
     if (filter.value === 'online' && !d.online) return false
     if (['warning', 'offline'].includes(filter.value) && d.state !== filter.value) return false
     if (!query) return true

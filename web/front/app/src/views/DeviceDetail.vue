@@ -8,8 +8,10 @@
     <!-- Заголовок -->
     <div class="d-flex align-start flex-wrap ga-2 mb-4">
       <div>
-        <div class="d-flex align-center ga-3">
-          <h1 class="text-h5 font-weight-bold">{{ device.name }}</h1>
+        <div class="d-flex align-center ga-3 flex-wrap">
+          <span v-if="device.status?.demo" class="text-primary font-weight-bold text-caption">ДЕМО</span>
+          <h1 class="text-h5 font-weight-bold" style="overflow-wrap:anywhere">{{ device.name }}</h1>
+
           <StateChip :device="device" />
         </div>
         <div class="text-body-2 text-medium-emphasis mt-1">
@@ -239,7 +241,7 @@ const modules = computed(() => {
       row('Связь', 'clock-outline', device.value.last_seen ? timeAgo(device.value.last_seen, now.value) : 'ожидаем'),
       row('Камера', 'video-outline', s.camera ? displayValue(s.fps) + ' кадр/с' : 'нет кадра'),
       row('MT15', 'air-filter', s.sensor ? 'есть данные' : 'нет данных'),
-      row('Свет', 'lightbulb-outline', !s.light_driver ? 'нет связи' : s.light ? s.color + ' · ' + s.brightness_pct + '%' : 'выключен'),
+      row('Свет', 'lightbulb-outline', !s.light_driver ? 'нет связи' : s.light ? (s.color || 'Включён') + ' · ' + s.brightness_pct + '%' : 'выключен'),
       row('Запись', 'record-circle-outline', !s.recording ? 'нет' : s.recording === 'mp4' ? 'видео' : 'таймлапс'),
       row('Исследование', 'microscope', s.run_id ? '№ ' + s.run_id : 'нет'),
       row('Журнал', 'book-outline', s.journal_ok ? 'в порядке' : 'проверить'),
@@ -378,13 +380,13 @@ const download = async () => {
   const blob = await deviceStore.downloadData(id.value, { start, end })
   downloading.value = false
   if (!blob) return notify('Не удалось скачать файл', 'error')
-  saveFile(blob, `${device.value.name}_${fileDate(start)}_${fileDate(end)}.xlsx`)
+  saveFile(blob, `${device.value.status?.demo ? 'ДЕМО_' : ''}${device.value.name}_${fileDate(start)}_${fileDate(end)}.xlsx`)
 }
 
 const downloadAll = async () => {
   const blob = await deviceStore.downloadData(id.value, {})
   if (!blob) return notify('Не удалось скачать файл', 'error')
-  saveFile(blob, `${device.value.name}_все_данные.xlsx`)
+  saveFile(blob, `${device.value.status?.demo ? 'ДЕМО_' : ''}${device.value.name}_все_данные.xlsx`)
 }
 
 const runConfirm = async () => {

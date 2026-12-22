@@ -53,6 +53,8 @@ services:
         condition: service_healthy
 
   worker:
+    environment:
+      DEMO_DEVICES: ${DEMO_DEVICES:-true}
     build:
       context: ./worker
     <<: *app

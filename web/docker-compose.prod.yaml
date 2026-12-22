@@ -65,6 +65,7 @@ services:
     pull_policy: always
     <<: *app
     environment:
+      DEMO_DEVICES: ${DEMO_DEVICES:-true}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-${POSTGRES_DB}}

@@ -83,10 +83,11 @@ class DeviceDataService:
         """
         async with self.uow:
             rows = await self.uow.data.get_all(device_id, params.start, params.end)
+            device, _ = await self.uow.device.get_with_last_data(device_id)
 
         wb = Workbook()
         ws = wb.active
-        ws.title = "Измерения"
+        ws.title = "ДЕМО · Имитация" if device and (device.status or {}).get("demo") else "Измерения"
         extra = {**METRICS, "external_power": "Внешнее питание MT15", "light": "Свет",
                  "camera": "Камера", "run_id": "Опыт №", "sample_ts": "Замер опыта, Unix"}
         columns = [k for k in extra if any(k in (r.metrics or {}) for r in rows)]

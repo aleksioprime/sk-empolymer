@@ -9,6 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.services.demo import NAMES, sample
 from src.core.config import settings
 from src.core.logger import logger
 from src.db.postgres import session_factory
@@ -34,6 +35,7 @@ class MQTTWorker:
 
     async def start(self):
         heartbeat = asyncio.create_task(self._heartbeat())
+        demo = asyncio.create_task(self._demos())
         delay = RECONNECT_MIN_S
         mqtt = settings.mqtt
         logger.info(f"MQTT worker: {mqtt.broker}:{mqtt.port}, топики {mqtt.topics}")
@@ -64,6 +66,8 @@ class MQTTWorker:
                 delay = min(delay * 2, RECONNECT_MAX_S)
         finally:
             heartbeat.cancel()
+            demo.cancel()
+            await asyncio.gather(demo, heartbeat, return_exceptions=True)
 
     def stop(self):
         self._should_run = False
@@ -92,7 +96,19 @@ class MQTTWorker:
                 await asyncio.sleep(attempt * 2)
         logger.error(f"{topic_name}: сообщение не сохранено")
 
-    async def _save(self, name: str, kind: str, payload: dict, retained: bool):
+    async def _demos(self):
+        if os.getenv("DEMO_DEVICES", "").lower() != "true":
+            return
+        while self._should_run:
+            for name in NAMES:
+                try:
+                    status, payload = sample(name, time.time())
+                    await self._save(name, "data", payload, False, demo_status=status)
+                except Exception as exc:
+                    logger.error(f"Демо {name}: {type(exc).__name__}")
+            await asyncio.sleep(61 - time.time() % 60)
+
+    async def _save(self, name: str, kind: str, payload: dict, retained: bool, demo_status=None):
         now = datetime.now(timezone.utc)
         async with session_factory() as session:
             device = await self._device(session, name)
@@ -100,7 +116,19 @@ class MQTTWorker:
                 logger.warning(f"Устройство «{name}» не зарегистрировано - добавьте его в веб-интерфейсе")
                 return
 
+            previous = device.status or {}
+            if demo_status:
+                if not previous.get("demo") and (device.last_seen or previous):
+                    # Only resume the legacy simulator after a prolonged silence.
+                    if name != "virtual" or not device.last_seen or (now - device.last_seen).total_seconds() < 86400:
+                        return
+                device.status = {**demo_status, "demo": True, "received_at": now.isoformat()}
+            elif previous.get("demo"):
+                logger.warning(f"{name}: имя занято демонстрационным устройством")
+                return
+
             if kind == "status":
+                payload.pop("demo", None)
                 if payload.get("kind") == "station" and payload.get("online") is not False:
                     device.status = {**station_status(payload), "received_at": now.isoformat()}
                 elif payload.get("online") is False:
