@@ -67,3 +67,12 @@ class BucketTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StationTest(unittest.TestCase):
+    def test_stale_station_with_hardware_errors(self):
+        status = dict(kind='station', camera=False, sensor=False, journal_ok=False, free_gib=0.5)
+        online, state, problems = monitoring.evaluate(device(last_seen=NOW, status=status), None, NOW)
+        self.assertTrue(online)
+        self.assertEqual(state, 'warning')
+        self.assertTrue({'camera','sensor','journal_ok','disk','stale'} <= {p.code for p in problems})

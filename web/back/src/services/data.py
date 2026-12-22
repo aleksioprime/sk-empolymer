@@ -9,7 +9,7 @@ from openpyxl.styles import Font
 from src.exceptions.base import BaseException
 from src.schemas.pagination import PaginatedResponse
 from src.schemas.data import (
-    DeviceDataSchema, DeviceDataQueryParams, DeviceDataPeriodParams, DeviceDataSeriesParams,
+    METRICS, DeviceDataSchema, DeviceDataQueryParams, DeviceDataPeriodParams, DeviceDataSeriesParams,
     DeviceDataSeries, DeviceDataDeleteResponse,
 )
 from src.repositories.uow import UnitOfWork
@@ -87,7 +87,11 @@ class DeviceDataService:
         wb = Workbook()
         ws = wb.active
         ws.title = "Измерения"
-        ws.append(["Дата и время", "Температура, °C", "Влажность, %", "Батарея, В"])
+        extra = {**METRICS, "external_power": "Внешнее питание MT15", "light": "Свет",
+                 "camera": "Камера", "run_id": "Опыт №", "sample_ts": "Замер опыта, Unix"}
+        columns = [k for k in extra if any(k in (r.metrics or {}) for r in rows)]
+        ws.append(["Дата и время", "Температура, °C", "Влажность, %", "Батарея, В",
+                   *(extra[k] for k in columns)])
         for cell in ws[1]:
             cell.font = Font(bold=True)
         for row in rows:
@@ -96,10 +100,11 @@ class DeviceDataService:
                 row.temperature,
                 row.humidity,
                 row.battery,
+                *((row.metrics or {}).get(k) for k in columns),
             ])
         ws.column_dimensions["A"].width = 20
-        for column in "BCD":
-            ws.column_dimensions[column].width = 16
+        for cell in ws[1][1:]:
+            ws.column_dimensions[cell.column_letter].width = max(17, len(cell.value) + 3)
         for cell in ws["A"][1:]:
             cell.number_format = "dd.mm.yyyy hh:mm:ss"
         ws.freeze_panes = "A2"

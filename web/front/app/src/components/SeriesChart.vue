@@ -37,7 +37,7 @@ const withGaps = computed(() => {
   return result
 })
 
-const series = (key) => withGaps.value.map(({ x, p, empty }) => ({ x, y: empty ? null : p[key] }))
+const series = (key) => withGaps.value.map(({ x, p, empty }) => ({ x, y: empty ? null : (p[key] ?? null) }))
 
 const chartData = computed(() => ({
   datasets: [
@@ -75,16 +75,16 @@ const chartOptions = computed(() => ({
   plugins: {
     legend: { display: false },
     tooltip: {
-      filter: (item) => item.dataset.label === 'Среднее' && item.raw.y !== null,
+      filter: (item) => item.dataset.label === 'Среднее' && item.raw.y != null,
       callbacks: {
         title: (items) => new Date(items[0].raw.x).toLocaleString('ru-RU', {
           day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
         }),
         label: (item) => {
           const point = withGaps.value[item.dataIndex]?.p
-          const value = `${item.raw.y.toFixed(1)} ${props.unit}`
+          const value = `${item.raw.y.toLocaleString('ru-RU', {maximumFractionDigits:4})} ${props.unit}`
           if (!point || point.count <= 1) return value
-          return `${value} (от ${point[`${props.field}_min`].toFixed(1)} до ${point[`${props.field}_max`].toFixed(1)}, измерений: ${point.count})`
+          return `${value} (от ${point[`${props.field}_min`].toLocaleString('ru-RU', {maximumFractionDigits:4})} до ${point[`${props.field}_max`].toLocaleString('ru-RU', {maximumFractionDigits:4})}, измерений: ${point.count})`
         },
       },
     },

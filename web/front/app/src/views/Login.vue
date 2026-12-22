@@ -1,14 +1,14 @@
 <template>
   <div class="auth-wrapper d-flex flex-column align-center justify-center fill-height pa-4">
-    <div style="margin-bottom: 19vh; width:100%">
+    <div style="width:100%">
       <!-- Логотип и название -->
       <div class="mb-6 text-center">
-        <v-img :src="logo" alt="EmPolimer Logo" max-width="100" class="mx-auto mb-2"
-          style="border-radius: 16px;"></v-img>
-        <div class="text-h5 font-weight-bold" style="letter-spacing:1px;">Проект ЕмПолимер</div>
+        <img src="/empolymer.svg" alt="" width="90" height="88" />
+        <h1>ЕмПолимер</h1>
+        <p>Мониторинг исследовательских станций и датчиков</p>
       </div>
       <!-- Карточка авторизации -->
-      <v-card class="mx-auto" width="100%" max-width="400" elevation="8">
+      <v-card class="mx-auto pa-3" width="100%" max-width="400" elevation="0">
         <v-card-text>
           <v-form @submit.prevent="login" ref="formRef" validate-on="submit">
             <v-text-field v-model="form.username" label="Логин или Email" type="text" :rules="[rules.required]"
@@ -31,7 +31,7 @@ import { ref, reactive, onMounted } from 'vue'
 import rules from "@/common/helpers/rules";
 
 // Импорт логотипа для отображения на странице входа
-import logo from '@/assets/img/logo.png'
+
 
 // Импорт сервиса для работы с JWT (получение access/refresh токена)
 import jwtService from "@/services/jwt/jwt.service"
@@ -97,20 +97,6 @@ onMounted(async () => {
 
 
 <style scoped>
-.auth-wrapper {
-  min-height: 100vh;
-  background: linear-gradient(120deg, #f8fafc 0%, #e0e7ef 100%);
-}
-
-@media (max-width: 600px) {
-  .auth-wrapper .v-card {
-    max-width: 100vw !important;
-    width: 100vw !important;
-    border-radius: 0 !important;
-  }
-
-  .auth-wrapper {
-    padding: 0 !important;
-  }
-}
+.auth-wrapper {min-height:100vh;background:radial-gradient(ellipse at 75% 4%,#daf3eb,transparent 58%),#f1f6f8;color:#133844}
+.auth-wrapper p {color:#456776;margin:4px auto;max-width:330px}
 </style>

@@ -28,6 +28,8 @@ def offline_after(status: dict) -> timedelta:
         interval = float(status.get("interval") or 60)
     except (TypeError, ValueError):
         interval = 60
+    if not 1 <= interval <= 86400:
+        interval = 60
     return max(settings.monitoring.offline_after, timedelta(seconds=3 * interval))
 
 
@@ -65,18 +67,28 @@ def evaluate(device: Device, last_data: Optional[DeviceData],
     if device.last_seen is None and last_data is None:
         problems.append(DeviceProblem(
             code="new", level="info",
-            text="Данных ещё не было. Проверьте device.id и настройки mqtt в config.json на SD-карте"))
+            text="Данных ещё не было. Сверьте ID и настройки MQTT в mqtt.json станции или config.json датчика ESP"))
         return False, "new", problems
 
     if not online:
         problems.append(DeviceProblem(
             code="offline", level="error",
-            text="Нет связи с устройством: проверьте питание и Wi-Fi. Данные сохраняются на SD-карту "
-                 "и придут после восстановления связи"))
+            text="Нет связи. Проверьте питание и Wi-Fi. Показаны последние полученные данные"))
 
+    station = status.get("kind") == "station"
+    if station and online:
+        for key, label in (("camera", "Нет изображения с камеры"),
+                           ("light_driver", "Нет связи с подсветкой"),
+                           ("journal_ok", "Проверьте журнал на станции")):
+            if status.get(key) is False:
+                problems.append(DeviceProblem(code=key, level="warning", text=label))
+        if isinstance(status.get("free_gib"), (int, float)) and status["free_gib"] < 1:
+            problems.append(DeviceProblem(code="disk", level="warning", text="Свободно менее 1 ГиБ"))
+        if last_data is None or now - last_data.timestamp > offline_after(status):
+            problems.append(DeviceProblem(code="stale", level="warning", text="Ожидаем свежие измерения"))
     if status.get("sensor") is False:
         problems.append(DeviceProblem(code="sensor", level="error",
-                                      text="Датчик температуры и влажности не отвечает - проверьте провод"))
+                                      text="Нет свежих данных MT15. Проверьте питание и Wi-Fi" if station else "Датчик температуры и влажности не отвечает - проверьте провод"))
     if status.get("sd") is False:
         problems.append(DeviceProblem(code="sd", level="warning",
                                       text="SD-карта не найдена: при обрыве связи данные будут потеряны"))

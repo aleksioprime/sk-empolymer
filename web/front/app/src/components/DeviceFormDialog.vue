@@ -4,7 +4,7 @@
       <v-card-text>
         <v-form ref="formRef" @submit.prevent="save">
           <v-text-field v-model="form.name" label="Идентификатор" :rules="nameRules" prepend-inner-icon="mdi-identifier"
-            hint="Как device.id в config.json на SD-карте устройства" persistent-hint class="mb-3" />
+            hint="Совпадает с id в mqtt.json станции или device.id в config.json ESP" persistent-hint class="mb-3" />
           <v-text-field v-model="form.description" label="Описание" prepend-inner-icon="mdi-text" />
           <v-text-field v-model="form.location" label="Где установлено" prepend-inner-icon="mdi-map-marker-outline" />
 

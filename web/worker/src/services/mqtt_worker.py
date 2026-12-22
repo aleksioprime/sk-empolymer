@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timezone
 
 from aiomqtt import Client, MqttError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -13,7 +13,7 @@ from src.core.config import settings
 from src.core.logger import logger
 from src.db.postgres import session_factory
 from src.models.device import Device, DeviceData
-from src.utils.parse import parse_reading, parse_topic
+from src.utils.parse import parse_reading, parse_topic, station_status
 
 RECONNECT_MIN_S = 2
 RECONNECT_MAX_S = 60
@@ -53,7 +53,9 @@ class MQTTWorker:
                         self.connected = True
                         delay = RECONNECT_MIN_S
                         async for message in client.messages:
-                            await self.process_message(message.topic.value, message.payload)
+                            ack = await self.process_message(message.topic.value, message.payload, message.retain)
+                            if ack:
+                                await client.publish(message.topic.value.rsplit("/", 1)[0] + "/ack", ack, qos=1)
                 except MqttError as e:
                     logger.error(f"MQTT: {e}. Переподключение через {delay} с")
                 finally:
@@ -66,29 +68,31 @@ class MQTTWorker:
     def stop(self):
         self._should_run = False
 
-    async def process_message(self, topic_name: str, raw: bytes):
+    async def process_message(self, topic_name: str, raw: bytes, retained: bool = False):
         topic = parse_topic(topic_name)
         if topic is None:
             logger.warning(f"Неизвестный топик: {topic_name}")
             return
         try:
+            if len(raw) > 16384:
+                return
             payload = json.loads(raw)
+            json.dumps(payload, allow_nan=False)
             if not isinstance(payload, dict):
                 raise ValueError("ожидается JSON-объект")
-        except ValueError as e:
+        except (ValueError, RecursionError) as e:
             logger.warning(f"{topic_name}: не JSON ({e})")
             return
 
         for attempt in range(1, DB_ATTEMPTS + 1):
             try:
-                await self._save(topic.device, topic.kind, payload)
-                return
+                return await self._save(topic.device, topic.kind, payload, retained)
             except SQLAlchemyError as e:
                 logger.error(f"{topic_name}: ошибка базы ({e.__class__.__name__}), попытка {attempt}/{DB_ATTEMPTS}")
                 await asyncio.sleep(attempt * 2)
-        logger.error(f"{topic_name}: сообщение не сохранено: {payload}")
+        logger.error(f"{topic_name}: сообщение не сохранено")
 
-    async def _save(self, name: str, kind: str, payload: dict):
+    async def _save(self, name: str, kind: str, payload: dict, retained: bool):
         now = datetime.now(timezone.utc)
         async with session_factory() as session:
             device = await self._device(session, name)
@@ -97,31 +101,53 @@ class MQTTWorker:
                 return
 
             if kind == "status":
-                device.status = {**(device.status or {}), **payload, "received_at": now.isoformat()}
-                # {"online": false} публикует брокер после обрыва - это не контакт с устройством.
-                if payload.get("online") is not False:
+                if payload.get("kind") == "station" and payload.get("online") is not False:
+                    device.status = {**station_status(payload), "received_at": now.isoformat()}
+                elif payload.get("online") is False:
+                    device.status = {**(device.status or {}), "online": False, "received_at": now.isoformat()}
+                else:
+                    device.status = {**(device.status or {}), **payload, "received_at": now.isoformat()}
+                # Replaying retained status on worker startup is not a heartbeat.
+                if not retained and payload.get("online") is not False:
                     device.last_seen = now
                 await session.commit()
                 logger.info(f"{name}: статус {'онлайн' if payload.get('online') is not False else 'офлайн'}")
                 return
 
             reading = parse_reading(payload, now)
-            device.last_seen = now
             if reading is None:
                 await session.commit()
-                logger.warning(f"{name}: в измерении нет правдоподобных значений: {payload}")
+                logger.warning(f"{name}: в измерении нет правдоподобных значений")
                 return
-            await session.execute(
+            device.last_seen = now
+            if reading.message_id:
+                device.status = {**(device.status or {}), "kind": "station", "online": True}
+            inserted = await session.scalar(
                 insert(DeviceData).values(
                     device_id=device.id,
                     timestamp=reading.timestamp,
                     temperature=reading.temperature,
                     humidity=reading.humidity,
-                    battery=reading.battery,
-                ).on_conflict_do_nothing(index_elements=["device_id", "timestamp"])
+                    battery=reading.battery, metrics=reading.metrics, message_id=reading.message_id,
+                ).on_conflict_do_nothing().returning(DeviceData.id)
             )
+            if reading.message_id and not inserted:
+                # The previous worker stored only temperature/humidity before rollout.
+                # Complete that precise reading on retry, never overwrite a confirmed row.
+                await session.execute(update(DeviceData).where(
+                    DeviceData.device_id == device.id, DeviceData.timestamp == reading.timestamp,
+                    DeviceData.message_id.is_(None), DeviceData.metrics.is_(None),
+                    DeviceData.temperature == reading.temperature, DeviceData.humidity == reading.humidity,
+                    DeviceData.battery.is_(None),
+                ).values(message_id=reading.message_id, metrics=reading.metrics))
             await session.commit()
             logger.info(f"{name}: {reading.timestamp:%Y-%m-%d %H:%M:%S%z} t={reading.temperature} h={reading.humidity}")
+
+            if reading.message_id:
+                saved = await session.scalar(select(DeviceData.id).where(
+                    DeviceData.device_id == device.id, DeviceData.message_id == reading.message_id))
+                if saved is not None:
+                    return reading.message_id
 
     async def _device(self, session, name: str):
         if settings.auto_register:

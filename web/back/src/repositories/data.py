@@ -4,12 +4,30 @@ from uuid import UUID
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, delete, literal_column
+from sqlalchemy import select, func, delete, literal_column, Float, cast
 
 from src.models.device import DeviceData
-from src.schemas.data import DeviceDataQueryParams, FieldStats, PeriodStats, SeriesPoint
+from src.schemas.data import METRICS, DeviceDataQueryParams, FieldStats, PeriodStats, SeriesPoint
 
 logger = logging.getLogger(__name__)
+
+
+def metric_columns():
+    for field in METRICS:
+        column = cast(DeviceData.metrics[field].astext, Float)
+        yield func.min(column)
+        yield func.avg(column)
+        yield func.max(column)
+
+
+def metric_stats(row) -> dict:
+    return {key: FieldStats(min=row[i], avg=round(row[i+1], 4), max=row[i+2])
+            for i, key in zip(range(0, len(row), 3), METRICS) if row[i] is not None}
+
+
+def metric_points(row) -> dict:
+    return {key + suffix: value for key, stats in metric_stats(row).items()
+            for suffix, value in (("", stats.avg), ("_min", stats.min), ("_max", stats.max))}
 
 
 class DeviceDataRepository:
@@ -60,7 +78,7 @@ class DeviceDataRepository:
                 func.avg(DeviceData.humidity),
                 func.min(DeviceData.humidity),
                 func.max(DeviceData.humidity),
-                func.count(),
+                func.count(), *metric_columns(),
             ),
             device_id, start, end,
         ).group_by(literal_column("1")).order_by(literal_column("1"))
@@ -73,7 +91,7 @@ class DeviceDataRepository:
                 timestamp=row[0],
                 temperature=_round(row[1]), temperature_min=row[2], temperature_max=row[3],
                 humidity=_round(row[4]), humidity_min=row[5], humidity_max=row[6],
-                count=row[7],
+                count=row[7], metrics=metric_points(row[8:]),
             )
             for row in rows
         ]
@@ -84,7 +102,7 @@ class DeviceDataRepository:
                 func.count(),
                 func.min(DeviceData.timestamp), func.max(DeviceData.timestamp),
                 func.min(DeviceData.temperature), func.avg(DeviceData.temperature), func.max(DeviceData.temperature),
-                func.min(DeviceData.humidity), func.avg(DeviceData.humidity), func.max(DeviceData.humidity),
+                func.min(DeviceData.humidity), func.avg(DeviceData.humidity), func.max(DeviceData.humidity), *metric_columns(),
             ),
             device_id, start, end,
         )
@@ -92,7 +110,7 @@ class DeviceDataRepository:
         return PeriodStats(
             count=row[0], first=row[1], last=row[2],
             temperature=FieldStats(min=row[3], avg=_round(row[4]), max=row[5]),
-            humidity=FieldStats(min=row[6], avg=_round(row[7]), max=row[8]),
+            humidity=FieldStats(min=row[6], avg=_round(row[7]), max=row[8]), metrics=metric_stats(row[9:]),
         )
 
     async def delete_by_device(self, device_id: UUID) -> int:

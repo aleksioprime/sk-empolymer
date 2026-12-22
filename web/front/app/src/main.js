@@ -27,14 +27,14 @@ const vuetify = createVuetify({
 	components: vuetifyComponents,
 	directives,
 	theme: {
-		defaultTheme: 'empolimer',
+		defaultTheme: 'empolymer',
 		themes: {
-			empolimer: {
+			empolymer: {
 				dark: false,
 				colors: {
-					background: '#f4f6f8',
+					background: '#f2f6f7',
 					surface: '#ffffff',
-					primary: '#2e7d5b',
+					primary: '#087568',
 					secondary: '#455a64',
 					success: '#2e7d32',
 					warning: '#ef6c00',
@@ -45,7 +45,7 @@ const vuetify = createVuetify({
 		},
 	},
 	defaults: {
-		VCard: { rounded: 'lg' },
+		VCard: { rounded: 'xl', elevation: 0, border: 'sm' },
 		VBtn: { style: 'text-transform: none; letter-spacing: normal;' },
 	},
 	// Настройка иконок для приложения

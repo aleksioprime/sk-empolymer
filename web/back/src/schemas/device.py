@@ -18,6 +18,7 @@ class DeviceDataSchema(BaseModel):
     temperature: Optional[float] = Field(None, description="Температура воздуха, °C")
     humidity: Optional[float] = Field(None, description="Влажность воздуха, %")
     battery: Optional[float] = Field(None, description="Напряжение батареи, В")
+    metrics: dict | None = None
 
 
 class Thresholds(BaseModel):

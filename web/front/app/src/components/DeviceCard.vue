@@ -1,65 +1,78 @@
 <template>
-  <v-card :to="{ name: 'device', params: { id: device.id } }" class="device-card h-100 d-flex flex-column"
-    :style="{ borderLeftColor: `rgb(var(--v-theme-${state.color === 'grey' ? 'secondary' : state.color}))` }">
-    <v-card-item>
-      <v-card-title class="d-flex align-center">
-        <span class="text-truncate">{{ device.name }}</span>
-        <v-spacer />
-        <StateChip :device="device" />
-      </v-card-title>
-      <v-card-subtitle>
-        <v-icon size="14" class="me-1">mdi-map-marker-outline</v-icon>{{ device.location || 'место не указано' }}
-      </v-card-subtitle>
-    </v-card-item>
-
-    <v-card-text class="flex-grow-1">
-      <div v-if="device.last_data" class="d-flex ga-6 mb-3">
-        <MetricValue label="Температура" icon="mdi-thermometer" unit="°C" :value="device.last_data.temperature"
-          :min="device.thresholds.temp_min" :max="device.thresholds.temp_max" :muted="!device.online" />
-        <MetricValue label="Влажность" icon="mdi-water-percent" unit="%" :value="device.last_data.humidity"
-          :min="device.thresholds.hum_min" :max="device.thresholds.hum_max" :muted="!device.online" />
+  <router-link :to="{ name: 'device', params: { id: device.id } }" :class="['instrument', device.state]">
+    <div class="topline">
+      <span class="family"><v-icon size="18">{{ station ? 'mdi-microscope' : 'mdi-chip' }}</v-icon>
+        {{ familyName(device) }}</span>
+      <StateChip :device="device" />
+    </div>
+    <h2>{{ device.name }}</h2>
+    <p class="location">{{ device.location || device.description || 'Место не указано' }}</p>
+    <div class="readings" v-if="reading">
+      <div v-for="m in values" :key="m.title">
+        <small>{{ m.title }}</small>
+        <strong :class="{outside: m.outside && device.online}">{{ displayValue(m.value) }}</strong>
+        <span v-if="m.value != null"> {{ m.unit }}</span>
       </div>
-      <div v-else class="text-medium-emphasis mb-3">Измерений пока нет</div>
-
-      <div v-if="mainProblem" :class="['text-body-2 d-flex', `text-${problemColor}`]">
-        <v-icon size="18" class="me-1 mt-n1">{{ PROBLEM_LEVELS[mainProblem.level].icon }}</v-icon>
-        <span>{{ mainProblem.text }}<span v-if="device.problems.length > 1"> (+{{ device.problems.length - 1 }})</span></span>
-      </div>
-    </v-card-text>
-
-    <v-divider />
-    <v-card-actions class="text-caption text-medium-emphasis px-4">
-      <v-icon size="16" class="me-1">mdi-clock-outline</v-icon>
-      {{ device.last_seen ? `последний контакт ${timeAgo(device.last_seen, now)}` : 'ещё не выходило на связь' }}
-      <v-spacer />
-      <v-icon v-if="wifi" size="18" :title="`Wi-Fi: ${wifi.text}`">{{ wifi.icon }}</v-icon>
-      <v-icon v-if="status.light" size="18" color="purple" title="Подсветка включена" class="ms-1">mdi-lightbulb-on</v-icon>
-      <v-icon v-if="status.sd === false" size="18" color="warning" title="Нет SD-карты" class="ms-1">mdi-sd</v-icon>
-    </v-card-actions>
-  </v-card>
+    </div>
+    <p v-else class="location my-5">Измерений пока нет</p>
+    <div v-if="device.online && station" class="extras">
+      <span><v-icon size="16">mdi-video-outline</v-icon> {{ status.camera ? 'Камера' : 'Нет кадра' }}</span>
+      <span v-if="status.light_driver">{{ status.light ? 'Свет ' + status.brightness_pct + '%' : 'Свет выключен' }}</span>
+      <span v-if="status.run_id">Опыт № {{ status.run_id }}</span>
+      <span v-if="status.recording" class="text-error">● {{ status.recording === 'mp4' ? 'Видео' : 'Таймлапс' }}</span>
+    </div>
+    <div v-if="problem" :class="['problem', problem.level]">{{ problem.text }}
+      <b v-if="device.problems.length > 1"> +{{ device.problems.length - 1 }}</b>
+    </div>
+    <footer><span>{{ device.last_seen ? 'Связь ' + timeAgo(device.last_seen, now) : 'Ожидание подключения' }}</span>
+      <v-icon v-if="wifi" size="18" :title="wifi.text">{{ wifi.icon }}</v-icon>
+      <v-icon v-if="!station && status.light" size="18">mdi-lightbulb-on</v-icon>
+      <v-icon class="ms-auto" size="20">mdi-arrow-right</v-icon>
+    </footer>
+  </router-link>
 </template>
-
 <script setup>
 import { computed } from 'vue'
 import StateChip from '@/components/StateChip.vue'
-import MetricValue from '@/components/MetricValue.vue'
-import { deviceState, PROBLEM_LEVELS } from '@/common/deviceState'
+import { family, familyName, displayValue } from '@/common/telemetry'
 import { timeAgo, wifiQuality } from '@/common/helpers/format'
-
-const props = defineProps({
-  device: { type: Object, required: true },
-  now: { type: Number, default: () => Date.now() },
-})
-
-const state = computed(() => deviceState(props.device))
+const props = defineProps({device: {type: Object, required: true}, now: Number})
 const status = computed(() => props.device.status || {})
-const wifi = computed(() => props.device.online ? wifiQuality(status.value.rssi) : null)
-const mainProblem = computed(() => props.device.problems?.[0])
-const problemColor = computed(() => mainProblem.value?.level === 'info' ? 'info' : PROBLEM_LEVELS[mainProblem.value?.level]?.type)
+const reading = computed(() => props.device.last_data)
+const station = computed(() => family(props.device) === 'station')
+const problem = computed(() => props.device.problems?.[0])
+const wifi = computed(() => props.device.online && wifiQuality(status.value.rssi))
+const values = computed(() => {
+  const d = reading.value, t = props.device.thresholds
+  const outside = (n, low, high) => n != null && (n < low || n > high)
+  const result = [
+    {title:'Температура', unit:'°C', value:d.temperature, outside:outside(d.temperature,t.temp_min,t.temp_max)},
+    {title:'Влажность', unit:'%', value:d.humidity, outside:outside(d.humidity,t.hum_min,t.hum_max)},
+  ]
+  if (station.value) result.push({title:'CO₂',unit:'ppm',value:d.metrics?.co2})
+  else if (d.battery != null) result.push({title:'Батарея',unit:'В',value:d.battery})
+  return result
+})
 </script>
-
 <style scoped>
-.device-card {
-  border-left: 4px solid;
-}
+.instrument { display:flex; flex-direction:column; height:100%; text-decoration:none; color:#162e3a; background:white;
+  border:1px solid #dfe7ea; border-radius:20px; padding:20px; transition:box-shadow .2s, border-color .2s; }
+.instrument:hover,.instrument:focus-visible {border-color:#57a69a;box-shadow:0 10px 24px #10372d12}
+.topline,.extras,footer,.family {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.topline {justify-content:space-between}
+.family {color:#116c64;font-size:13px;font-weight:600;gap:5px}
+h2 {font-size:23px;letter-spacing:-.6px;margin-top:12px;overflow-wrap:anywhere}
+.location,small,footer {color:#566a77;font-size:13px;overflow-wrap:anywhere}
+.readings {display:flex;gap:8px;margin:17px 0;flex-wrap:wrap}
+.readings div {flex:1;background:#f2f7f7;padding:10px;border-radius:12px;white-space:nowrap;font-size:13px}
+.readings small {display:block;font-size:12px}
+.readings strong {font-variant-numeric:tabular-nums;font-size:23px}
+.outside {color:#af5014}
+.offline .readings {color:#667580}
+.extras {font-size:13px;margin-bottom:15px;column-gap:14px}
+.problem {border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:15px;background:#fff3dd;color:#834308}
+.problem.error {background:#fff0ee;color:#a33027}
+.problem.info {background:#ecf5ff;color:#185789}
+footer {margin-top:auto;padding-top:12px;border-top:1px solid #e6ecee}
+@media(max-width:480px){.instrument {padding:14px}.readings div {padding:8px}.readings strong {font-size:19px}}
 </style>

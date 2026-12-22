@@ -23,6 +23,16 @@ class DeviceDataSeriesParams(DeviceDataPeriodParams):
     points: int = Field(200, ge=10, le=2000, description="Сколько точек на графике (не больше)")
 
 
+METRICS = {
+    "co2": "CO₂, ppm", "aqi": "AQI прибора", "pm03": "PM0.3, мкг/м³",
+    "pm1": "PM1, мкг/м³", "pm25": "PM2.5, мкг/м³", "pm10": "PM10, мкг/м³",
+    "tvoc": "TVOC, мкг/м³", "hcho": "HCHO, мкг/м³", "co": "CO, ppm",
+    "battery_pct": "Заряд MT15, %", "objects": "Видимых объектов",
+    "activity_pct": "Движение, %", "brightness_pct": "Настройка яркости, %",
+    "fps": "Кадров/с", "free_gib": "Свободно, ГиБ",
+}
+
+
 class SeriesPoint(BaseModel):
     """Среднее, минимум и максимум за отрезок графика."""
 
@@ -33,6 +43,7 @@ class SeriesPoint(BaseModel):
     humidity: Optional[float] = None
     humidity_min: Optional[float] = None
     humidity_max: Optional[float] = None
+    metrics: dict[str, float | None] = Field(default_factory=dict)
     count: int
 
 
@@ -48,6 +59,7 @@ class PeriodStats(BaseModel):
     last: Optional[datetime] = None
     temperature: FieldStats = FieldStats()
     humidity: FieldStats = FieldStats()
+    metrics: dict[str, FieldStats] = Field(default_factory=dict)
 
 
 class DeviceDataSeries(BaseModel):

@@ -13,7 +13,7 @@
           <StateChip :device="device" />
         </div>
         <div class="text-body-2 text-medium-emphasis mt-1">
-          <span v-if="device.description">{{ device.description }} · </span>
+          {{ familyName(device) }} · <span v-if="device.description">{{ device.description }} · </span>
           <v-icon size="14">mdi-map-marker-outline</v-icon> {{ device.location || 'место не указано' }}
         </div>
       </div>
@@ -41,7 +41,7 @@
       <v-col cols="12" md="8">
         <v-card class="h-100">
           <v-card-item>
-            <v-card-title>Сейчас</v-card-title>
+            <v-card-title>{{ device.online ? 'Сейчас' : 'Последний замер' }}</v-card-title>
             <v-card-subtitle>
               <template v-if="device.last_data">
                 измерено {{ formatDateTime(device.last_data.timestamp) }} ({{ timeAgo(device.last_data.timestamp, now) }})
@@ -56,8 +56,24 @@
             <MetricValue large label="Влажность" icon="mdi-water-percent" unit="%"
               :value="device.last_data?.humidity" :min="device.thresholds.hum_min" :max="device.thresholds.hum_max"
               :muted="!device.online" />
-            <MetricValue v-if="device.last_data?.battery != null" large label="Батарея" icon="mdi-battery" unit="В"
+            <MetricValue v-if="station" large label="CO₂" icon="mdi-molecule-co2" unit="ppm"
+              :value="extra.co2" :digits="0" :muted="!device.online" />
+            <MetricValue v-else-if="device.last_data?.battery != null" large label="Батарея" icon="mdi-battery" unit="В"
               :value="device.last_data.battery" :digits="2" />
+          </v-card-text>
+          <v-card-text v-if="station">
+            <div class="air-grid">
+              <div v-for="m in air" :key="m.field">
+                <small>{{ m.title }}</small>
+                <b>{{ displayValue(extra[m.field]) }}</b> {{ extra[m.field] != null ? m.unit : '' }}
+              </div>
+              <div><small>Питание MT15</small><b>{{ extra.external_power == null ? '—' : extra.external_power ? 'Внешнее' : 'Аккумулятор' }}</b></div>
+            </div>
+            <p class="mt-4 text-body-2" v-if="extra.run_id && (!device.online || extra.run_id === device.status?.run_id)">
+              Замер опыта № {{ extra.run_id }} · Видимых объектов ≈ {{ displayValue(extra.objects) }} ·
+              Движение {{ displayValue(extra.activity_pct) }} % <br>
+              <small>Оценка по изображению. Число объектов нужно проверить по кадру.</small>
+            </p>
           </v-card-text>
         </v-card>
       </v-col>
@@ -109,22 +125,26 @@
         <div v-else-if="series && !series.points.length" class="text-medium-emphasis text-center py-10">
           За этот период измерений нет
         </div>
-        <v-row v-else-if="series">
+        <template v-else-if="series">
+        <v-select v-if="station && options.length" label="Дополнительный график" density="compact"
+          v-model="selected" :items="options" item-title="title" item-value="field" clearable style="max-width:360px" />
+        <v-row>
           <v-col v-for="chart in charts" :key="chart.field" cols="12" lg="6">
             <div class="d-flex align-baseline mb-1">
               <span class="text-subtitle-1 font-weight-medium">{{ chart.title }}</span>
               <v-spacer />
               <span class="text-caption text-medium-emphasis">
-                мин {{ formatNumber(series.stats[chart.field].min) }} ·
-                ср {{ formatNumber(series.stats[chart.field].avg) }} ·
-                макс {{ formatNumber(series.stats[chart.field].max) }} {{ chart.unit }}
+                мин {{ displayValue(chartStats[chart.field].min) }} ·
+                ср {{ displayValue(chartStats[chart.field].avg) }} ·
+                макс {{ displayValue(chartStats[chart.field].max) }} {{ chart.unit }}
               </span>
             </div>
-            <SeriesChart :points="series.points" :field="chart.field" :unit="chart.unit" :color="chart.color"
+            <SeriesChart :points="points" :field="chart.field" :unit="chart.unit" :color="chart.color"
               :bucket-seconds="series.bucket_seconds" :min="chart.min" :max="chart.max" :start="series.start"
               :end="series.end" />
           </v-col>
         </v-row>
+        </template>
       </v-card-text>
     </v-card>
 
@@ -171,6 +191,7 @@
 </template>
 
 <script setup>
+import { family, familyName, metrics, displayValue } from '@/common/telemetry'
 import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import StateChip from '@/components/StateChip.vue'
@@ -191,6 +212,9 @@ const now = useNow()
 
 const id = computed(() => route.params.id)
 const device = computed(() => deviceStore.byId(id.value))
+const station = computed(() => family(device.value) === 'station')
+const extra = computed(() => device.value?.last_data?.metrics || {})
+const air = metrics.filter(m => !['co2', 'fps', 'objects', 'activity_pct', 'free_gib', 'brightness_pct'].includes(m.field))
 const canEdit = computed(() => authStore.user?.is_admin || authStore.user?.is_superuser)
 const loading = ref(true)
 const formOpen = ref(false)
@@ -209,6 +233,22 @@ const yesNo = (value, yes, no) => value === undefined || value === null
 const modules = computed(() => {
   const s = device.value?.status || {}
   const online = device.value?.online
+  if (station.value) {
+    const row = (label, icon, value) => ({label, icon: 'mdi-' + icon, value: value ?? '—'})
+    return [
+      row('Связь', 'clock-outline', device.value.last_seen ? timeAgo(device.value.last_seen, now.value) : 'ожидаем'),
+      row('Камера', 'video-outline', s.camera ? displayValue(s.fps) + ' кадр/с' : 'нет кадра'),
+      row('MT15', 'air-filter', s.sensor ? 'есть данные' : 'нет данных'),
+      row('Свет', 'lightbulb-outline', !s.light_driver ? 'нет связи' : s.light ? s.color + ' · ' + s.brightness_pct + '%' : 'выключен'),
+      row('Запись', 'record-circle-outline', !s.recording ? 'нет' : s.recording === 'mp4' ? 'видео' : 'таймлапс'),
+      row('Исследование', 'microscope', s.run_id ? '№ ' + s.run_id : 'нет'),
+      row('Журнал', 'book-outline', s.journal_ok ? 'в порядке' : 'проверить'),
+      row('Свободно', 'harddisk', displayValue(s.free_gib) + ' ГиБ'),
+      row('В очереди', 'tray-full', s.queue),
+      row('Отправка', 'timer-outline', s.interval ? 'раз в ' + s.interval + ' с' : null),
+      row('Версия', 'chip', s.fw),
+    ]
+  }
   const wifi = online ? wifiQuality(s.rssi) : null
   return [
     { label: 'Последний контакт', icon: 'mdi-clock-outline',
@@ -269,7 +309,12 @@ const loadSeries = async () => {
   }
 }
 
+const selected = ref('co2')
+const chartStats = computed(() => ({...series.value?.stats, ...series.value?.stats.metrics}))
+const points = computed(() => series.value?.points.map(p => ({...p, ...p.metrics})) || [])
+const options = computed(() => metrics.filter(m => chartStats.value[m.field]))
 const charts = computed(() => [
+  ...(station.value ? options.value.filter(m => m.field === selected.value) : []),
   { field: 'temperature', title: 'Температура', unit: '°C', color: '#e65100',
     min: device.value?.thresholds.temp_min, max: device.value?.thresholds.temp_max },
   { field: 'humidity', title: 'Влажность', unit: '%', color: '#1565c0',
@@ -286,12 +331,14 @@ watch(() => [custom.start, custom.end], () => period.value === 'custom' && loadS
 
 // --- таблица ---
 
-const headers = [
+const headers = computed(() => [
   { title: 'Время', key: 'timestamp', sortable: false },
   { title: 'Температура, °C', key: 'temperature', sortable: false, align: 'end' },
   { title: 'Влажность, %', key: 'humidity', sortable: false, align: 'end' },
-  { title: 'Батарея, В', key: 'battery', sortable: false, align: 'end' },
-]
+  ...(station.value ? metrics.filter(m => ['co2', 'aqi','battery_pct','objects','activity_pct'].includes(m.field))
+    .map(m => ({title: m.title + ', ' + m.unit, key: 'metrics.' + m.field, sortable: false, align:'end'}))
+    : [{ title: 'Батарея, В', key: 'battery', sortable: false, align: 'end' }]),
+])
 const table = reactive({ items: [], total: 0, page: 1, limit: 10, loading: false })
 
 const loadTable = async () => {
@@ -368,3 +415,10 @@ onMounted(async () => {
 })
 onUnmounted(() => clearInterval(timer))
 </script>
+
+<style scoped>
+.air-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px}
+.air-grid div {padding:12px;background:#f1f7f6;color:#46646a;border-radius:12px;font-size:12px}
+.air-grid small {display:block;font-size:13px;margin-bottom:4px}
+.air-grid b {font-size:17px;color:#143747}
+</style>

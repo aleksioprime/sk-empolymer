@@ -50,3 +50,19 @@ class ReadingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StationTest(unittest.TestCase):
+    def test_station_units_and_finite_values(self):
+        item = parse_reading(dict(kind="station", message_id="a"*32, temp=0, hum=0, co2=538,
+                                  external_power=False, battery_pct=73, bat=4, aqi=6,
+                                  ssid="private", fps=float('nan'), objects=True), NOW)
+        self.assertEqual(item.metrics, dict(co2=538, external_power=False, battery_pct=73))
+        self.assertIsNone(item.battery)
+        self.assertEqual(item.temperature, 0)
+        self.assertIsNone(parse_reading(dict(kind="station", temp=20), NOW))
+
+    def test_station_without_sensor(self):
+        item = parse_reading(dict(kind="station", camera=False, free_gib=15, message_id="b"*32), NOW)
+        self.assertEqual(item.metrics['camera'], False)
+        self.assertIsNone(item.humidity)

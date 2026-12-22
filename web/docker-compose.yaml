@@ -32,7 +32,7 @@ services:
     image: eclipse-mosquitto:2
     <<: *app
     ports:
-      - "1883:1883"
+      - "127.0.0.1:1883:1883"
     volumes:
       - ./mosquitto/config:/mosquitto/config
       - mosquitto_data:/mosquitto/data
@@ -45,7 +45,7 @@ services:
     volumes:
       - ./back:/usr/src/app/
     ports:
-      - "8201:8000"
+      - "127.0.0.1:8201:8000"
     depends_on:
       redis:
         condition: service_healthy
@@ -73,7 +73,7 @@ services:
     volumes:
       - ./front/app/src:/usr/src/app/src
     ports:
-      - "8202:5173"
+      - "127.0.0.1:8202:5173"
     depends_on:
       - backend
 
@@ -81,7 +81,7 @@ services:
     image: adminer
     <<: *app
     ports:
-      - "8203:8080"
+      - "127.0.0.1:8203:8080"
     depends_on:
       postgres:
         condition: service_healthy

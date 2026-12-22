@@ -1,11 +1,9 @@
 <template>
-  <v-app-bar color="primary" density="comfortable" flat>
+  <v-app-bar color="white" class="border-b text-primary" density="comfortable" flat>
     <v-app-bar-nav-icon class="d-md-none" @click="drawer = !drawer" />
     <v-app-bar-title>
-      <router-link :to="{ name: 'devices' }" class="d-flex align-center text-white text-decoration-none">
-        <v-img :src="logo" width="32" height="32" class="me-2 flex-grow-0 rounded" />
-        <span class="font-weight-bold">ЕмПолимер</span>
-        <span class="ms-2 text-white-50 d-none d-sm-inline">мониторинг микроклимата</span>
+      <router-link :to="{ name: 'devices' }" class="d-flex align-center text-decoration-none">
+        <img src="/empolymer.svg" alt="ЕмПолимер" width="44" height="44" />
       </router-link>
     </v-app-bar-title>
 
@@ -60,7 +58,7 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import logo from '@/assets/img/logo.png'
+
 import { useAuthStore } from "@/stores/auth";
 import { useDeviceStore } from "@/stores/device";
 import { formatTime } from '@/common/helpers/format';
