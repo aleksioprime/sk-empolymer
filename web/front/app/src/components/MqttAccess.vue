@@ -2,20 +2,20 @@
   <v-btn variant="tonal" color="primary" prepend-icon="mdi-key-outline" @click="open = true">Доступ MQTT</v-btn>
   <v-dialog v-model="open" max-width="510" :persistent="!!pair || busy" @after-leave="clear">
     <v-card rounded="lg" class="pa-6">
-      <h2 class="text-h5 font-weight-bold mb-3">Подключение станции</h2>
-      <p v-if="!pair">Создайте отдельный логин и постоянный пароль брокера для одной станции.
+      <h2 class="text-h5 font-weight-bold mb-3">Подключение школьной лаборатории</h2>
+      <p v-if="!pair">Создайте отдельный логин и постоянный пароль брокера для одной школьной лаборатории.
         Эти данные не подходят для входа на сайт.</p>
       <v-alert v-if="error" type="error" variant="tonal" class="my-3">{{ error }}</v-alert>
       <template v-if="pair">
         <v-alert v-if="ready" type="success" variant="tonal" class="mb-4">Доступ готов. Сохраните пароль сейчас. После закрытия окна он больше не появится.</v-alert>
         <p v-if="busy" class="mb-3">Ждём подтверждения брокера…</p>
-        <p class="mb-3 text-body-2"><strong>Брокер</strong> · mqtt.skolhub.ru · 8883 · TLS<br>Логин совпадает с идентификатором станции.</p>
+        <p class="mb-3 text-body-2"><strong>Брокер</strong> · mqtt.skolhub.ru · 8883 · TLS<br>Логин совпадает с идентификатором лаборатории.</p>
         <v-text-field label="Логин MQTT" append-icon="mdi-content-copy" @click:append="copy(pair.name, 'Логин')" :model-value="pair.name" readonly hide-details class="mb-3" />
         <v-text-field label="Пароль MQTT" append-icon="mdi-content-copy" @click:append="copy(pair.password, 'Пароль')" :type="show ? 'text' : 'password'" :model-value="pair.password"
           :append-inner-icon="show ? 'mdi-eye-off' : 'mdi-eye'" @click:append-inner="show=!show" readonly hide-details />
         <small aria-live="polite">{{ copied }}</small>
         <p class="mt-3 text-body-2"><strong>Для управляющего лабораторией</strong><br>В общем менеджере откройте «Исследовательская станция» → «Мониторинг».
-          Выберите станцию и введите оба значения. После первого сообщения найдите карточку по логину.</p>
+          Выберите устройство и введите оба значения. После первого сообщения найдите карточку по логину.</p>
       </template>
       <div class="d-flex justify-end ga-2 mt-5 flex-wrap">
         <v-btn variant="text" :disabled="busy" @click="open=false">{{ pair ? 'Закрыть' : 'Отмена' }}</v-btn>

@@ -1,7 +1,7 @@
 <template>
   <router-link :to="{ name: 'device', params: { id: device.id } }" :class="['instrument', device.state]">
     <div class="topline">
-      <span class="family"><v-icon size="18">{{ station ? 'mdi-microscope' : 'mdi-chip' }}</v-icon>
+      <span class="family"><v-icon size="18">{{ station ? 'mdi-microscope' : 'mdi-recycle' }}</v-icon>
         {{ familyName(device) }}</span>
       <StateChip :device="device" />
     </div>

@@ -5,9 +5,9 @@ export function family(device) {
 }
 
 export function familyName(device) {
-  if (family(device) === 'station') return 'Исследовательская станция'
+  if (family(device) === 'station') return 'Исследования в классе'
   if (family(device) === 'unknown') return 'Тип пока неизвестен'
-  return device.status?.board?.toUpperCase?.() || 'Датчик ESP'
+  return 'Биопереработка пластика'
 }
 
 export const metrics = [
@@ -23,11 +23,24 @@ export const displayValue = (n) => Number.isFinite(n)
   ? n.toLocaleString('ru-RU', {maximumFractionDigits: 4}) : '—'
 
 const virtualNames = new Map([
-  ['virtual', 'Датчик № 1'],
-  ['demo-esp', 'Датчик № 2'],
-  ['demo-station', 'Станция № 3'],
+  ['virtual', 'Биореактор № 1'],
+  ['demo-esp', 'Биореактор № 2'],
+  ['demo-station', 'Школьная лаборатория № 3'],
 ])
 
 export function deviceTitle(device) {
-  return device.status?.demo ? (virtualNames.get(device.name) ?? device.name) : device.name
+  if (!device) return ''
+  const {name, status} = device
+  if (status?.demo && virtualNames.has(name)) return virtualNames.get(name)
+
+  // Keep the MQTT identity unchanged for lookup, configuration and routing.
+  const kind = family(device)
+  if (kind === 'unknown') return name
+  const label = kind === 'station' ? 'Школьная лаборатория' : 'Биореактор'
+  const number = name.match(/^(?:station|lab|esp(?:8266|32)?|sensor|reactor|датчик|станция)[ _#№-]+0*(\d{1,8})$/i)
+  if (number) return label + ' № ' + number[1]
+  const generated = name.match(/^(?:station|esp(?:8266|32)?|sensor|датчик)[ _#№-]+(.+)$/i)
+  if (generated) return label + ' · ' + generated[1]
+  if (/^(?:esp(?:8266|32)?|датчик)$/i.test(name)) return label
+  return name
 }

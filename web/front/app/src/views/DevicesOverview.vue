@@ -42,7 +42,7 @@
     <v-icon size="56" color="primary" class="mb-3">mdi-access-point-network</v-icon>
     <div class="text-h6 mb-2">Устройств пока нет</div>
     <div class="text-body-2 text-medium-emphasis mx-auto" style="max-width: 520px">
-      Подключите ESP или исследовательскую станцию к MQTT. После первого сообщения устройство появится здесь при включённой авторегистрации.
+      Подключите биореактор или школьную лабораторию к MQTT. После первого сообщения устройство появится здесь при включённой авторегистрации.
     </div>
   </v-card>
 
@@ -67,7 +67,7 @@ import MqttAccess from '@/components/MqttAccess.vue'
 import DeviceFormDialog from '@/components/DeviceFormDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDeviceStore } from '@/stores/device'
-import { deviceTitle, family } from '@/common/telemetry'
+import { deviceTitle, family, familyName } from '@/common/telemetry'
 import { sortDevices } from '@/common/deviceState'
 import { timeAgo } from '@/common/helpers/format'
 import { useNow } from '@/composables/useNow'
@@ -82,7 +82,7 @@ const formOpen = ref(false)
 const filter = ref('all')
 const search = ref('')
 const kind = ref('all')
-const kinds = { all: 'Все типы', station: 'Станции', esp: 'ESP', demo: 'Виртуальные', real: 'Реальные' }
+const kinds = { all: 'Все типы', station: 'Школьные лаборатории', esp: 'Биореакторы', demo: 'Виртуальные', real: 'Реальные' }
 
 const tiles = computed(() => {
   const s = deviceStore.summary
@@ -103,7 +103,7 @@ const visible = computed(() => {
     if (filter.value === 'online' && !d.online) return false
     if (['warning', 'offline'].includes(filter.value) && d.state !== filter.value) return false
     if (!query) return true
-    return [deviceTitle(d), d.name, d.description, d.location].some((text) => text?.toLowerCase().includes(query))
+    return [deviceTitle(d), familyName(d), d.name, d.description, d.location].some((text) => text?.toLowerCase().includes(query))
   })
 })
 </script>
@@ -117,8 +117,8 @@ const visible = computed(() => {
 .totals .v-icon {grid-row:span 2}
 .tools,.families {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tools {justify-content:space-between;margin:26px 0 18px;gap:14px}
-.tools .v-input {flex:0 1 350px}
+.tools .v-input {flex:1 1 230px;max-width:350px}
 .families button {padding:8px 18px;border-radius:24px;color:#475f6e;font-size:14px;font-weight:600}
 .families button[aria-pressed=true] {background:#143747;color:white}
-@media(max-width:810px){.totals {grid-template-columns:repeat(2,1fr);gap:8px}.totals button {padding:12px;gap:4px 9px}.totals span {font-size:12px}.families button{padding:7px 12px}.tools .v-input {flex-grow:1}}
+@media(max-width:810px){.totals {grid-template-columns:repeat(2,1fr);gap:8px}.totals button {padding:12px;gap:4px 9px}.totals span {font-size:12px}.families button{padding:7px 12px}.tools .v-input {max-width:none}}
 </style>

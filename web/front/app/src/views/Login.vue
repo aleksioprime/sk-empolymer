@@ -5,7 +5,7 @@
       <div class="mb-6 text-center">
         <img src="/empolymer.svg" alt="" width="90" height="88" />
         <h1>ЕмПолимер</h1>
-        <p>Мониторинг исследовательских станций и датчиков</p>
+        <p>Мониторинг биореакторов и школьных лабораторий</p>
       </div>
       <!-- Карточка авторизации -->
       <v-card class="mx-auto pa-3" width="100%" max-width="400" elevation="0">

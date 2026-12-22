@@ -67,7 +67,7 @@ def evaluate(device: Device, last_data: Optional[DeviceData],
     if device.last_seen is None and last_data is None:
         problems.append(DeviceProblem(
             code="new", level="info",
-            text="Данных ещё не было. Сверьте ID и настройки MQTT в mqtt.json станции или config.json датчика ESP"))
+            text="Данных ещё не было. Сверьте ID и настройки MQTT на устройстве"))
         return False, "new", problems
 
     if not online:
@@ -79,7 +79,7 @@ def evaluate(device: Device, last_data: Optional[DeviceData],
     if station and online:
         for key, label in (("camera", "Нет изображения с камеры"),
                            ("light_driver", "Нет связи с подсветкой"),
-                           ("journal_ok", "Проверьте журнал на станции")):
+                           ("journal_ok", "Проверьте журнал школьной лаборатории")):
             if status.get(key) is False:
                 problems.append(DeviceProblem(code=key, level="warning", text=label))
         if isinstance(status.get("free_gib"), (int, float)) and status["free_gib"] < 1:
@@ -88,7 +88,7 @@ def evaluate(device: Device, last_data: Optional[DeviceData],
             problems.append(DeviceProblem(code="stale", level="warning", text="Ожидаем свежие измерения"))
     if status.get("sensor") is False:
         problems.append(DeviceProblem(code="sensor", level="error",
-                                      text="Нет свежих данных MT15. Проверьте питание и Wi-Fi" if station else "Датчик температуры и влажности не отвечает - проверьте провод"))
+                                      text="Нет свежих данных MT15. Проверьте питание и Wi-Fi" if station else "Нет показаний температуры и влажности. Проверьте подключение кабеля"))
     if status.get("sd") is False:
         problems.append(DeviceProblem(code="sd", level="warning",
                                       text="SD-карта не найдена: при обрыве связи данные будут потеряны"))

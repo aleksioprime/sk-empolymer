@@ -172,12 +172,13 @@
   <v-dialog :model-value="!!confirm" max-width="460" @update:model-value="confirm = null">
     <v-card :title="confirm === 'delete' ? 'Удалить устройство?' : 'Очистить измерения?'">
       <v-card-text>
+        <p v-if="device?.status?.demo" class="mb-2">Виртуальный прибор</p>
         <template v-if="confirm === 'delete'">
-          Устройство <b>{{ device?.name }}</b> и все его измерения будут удалены. Если устройство продолжит присылать
+          Устройство <b>{{ deviceTitle(device) }}</b> и все его измерения будут удалены. Если устройство продолжит присылать
           данные, оно появится снова.
         </template>
         <template v-else>
-          Все измерения устройства <b>{{ device?.name }}</b> будут удалены без возможности восстановления.
+          Все измерения устройства <b>{{ deviceTitle(device) }}</b> будут удалены без возможности восстановления.
         </template>
         <div class="mt-3">Перед этим можно <a href="#" @click.prevent="downloadAll">скачать все данные в Excel</a>.</div>
       </v-card-text>
@@ -260,14 +261,14 @@ const modules = computed(() => {
       color: online ? 'success' : 'error' },
     { label: 'Wi-Fi', icon: wifi?.icon || 'mdi-wifi-off',
       value: wifi ? `${wifi.text}, ${s.rssi} дБм` : (online ? '-' : 'нет связи') },
-    { label: 'Датчик', icon: 'mdi-thermometer', ...yesNo(s.sensor, 'работает', 'не отвечает') },
+    { label: 'Микроклимат', icon: 'mdi-thermometer', ...yesNo(s.sensor, 'есть данные', 'нет данных') },
     { label: 'SD-карта', icon: 'mdi-sd', ...yesNo(s.sd, 'есть', 'нет') },
     { label: 'Часы', icon: 'mdi-clock-check-outline', ...yesNo(s.time, 'синхронизированы', 'не установлены') },
     { label: 'Подсветка', icon: 'mdi-lightbulb-outline',
       value: s.light === undefined ? '-' : `${s.light ? 'включена' : 'выключена'}${s.light_auto ? ' (расписание)' : ''}` },
     { label: 'Ждут отправки', icon: 'mdi-tray-full', value: s.queue ? `${s.queue} измерений` : 'нет' },
     { label: 'Измерение', icon: 'mdi-timer-outline', value: s.interval ? `раз в ${s.interval} с` : '-' },
-    { label: 'Прошивка', icon: 'mdi-chip', value: s.fw ? `${s.fw} · ${s.board}` : '-' },
+    { label: 'Прошивка', icon: 'mdi-chip', value: s.fw || '-' },
     { label: 'IP-адрес', icon: 'mdi-ip-network-outline', value: online && s.ip ? s.ip : '-' },
   ]
 })
@@ -382,13 +383,13 @@ const download = async () => {
   const blob = await deviceStore.downloadData(id.value, { start, end })
   downloading.value = false
   if (!blob) return notify('Не удалось скачать файл', 'error')
-  saveFile(blob, `${device.value.status?.demo ? 'Модель_' : ''}${device.value.name}_${fileDate(start)}_${fileDate(end)}.xlsx`)
+  saveFile(blob, `${device.value.status?.demo ? 'Модель_' : ''}${deviceTitle(device.value)}_${fileDate(start)}_${fileDate(end)}.xlsx`)
 }
 
 const downloadAll = async () => {
   const blob = await deviceStore.downloadData(id.value, {})
   if (!blob) return notify('Не удалось скачать файл', 'error')
-  saveFile(blob, `${device.value.status?.demo ? 'Модель_' : ''}${device.value.name}_все_данные.xlsx`)
+  saveFile(blob, `${device.value.status?.demo ? 'Модель_' : ''}${deviceTitle(device.value)}_все_данные.xlsx`)
 }
 
 const runConfirm = async () => {
