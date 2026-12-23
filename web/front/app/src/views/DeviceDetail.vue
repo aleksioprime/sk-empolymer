@@ -14,11 +14,8 @@
           <StateChip :device="device" />
         </div>
         <div class="text-body-2 text-medium-emphasis mt-1">
-          {{ familyName(device) }} · <span v-if="device.description">{{ device.description }} · </span>
-          <span v-if="device.status?.demo">Виртуальный прибор</span>
-          <span v-if="device.location || !device.status?.demo">
-            <v-icon size="14">mdi-map-marker-outline</v-icon> {{ device.location || 'место не указано' }}
-          </span>
+          {{ familyName(device) }}<span v-if="device.description"> · {{ device.description }}</span>
+          <span v-if="device.location"> · <v-icon size="14">mdi-map-marker-outline</v-icon> {{ device.location }}</span>
         </div>
       </div>
       <v-spacer />
@@ -172,7 +169,6 @@
   <v-dialog :model-value="!!confirm" max-width="460" @update:model-value="confirm = null">
     <v-card :title="confirm === 'delete' ? 'Удалить устройство?' : 'Очистить измерения?'">
       <v-card-text>
-        <p v-if="device?.status?.demo" class="mb-2">Виртуальный прибор</p>
         <template v-if="confirm === 'delete'">
           Устройство <b>{{ deviceTitle(device) }}</b> и все его измерения будут удалены. Если устройство продолжит присылать
           данные, оно появится снова.

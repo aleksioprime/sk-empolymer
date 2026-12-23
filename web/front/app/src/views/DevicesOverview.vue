@@ -1,7 +1,7 @@
 <template>
-  <div class="d-flex align-center flex-wrap ga-2 mb-4">
+  <div class="overview-heading d-flex align-center flex-wrap ga-2 mb-4">
     <div>
-      <h1 class="text-h4 font-weight-bold">Мониторинг</h1>
+      <h1 class="text-h5 text-sm-h4 font-weight-bold">Обзор устройств</h1>
       <div class="text-body-2 text-medium-emphasis">
         Обновлено {{ deviceStore.lastUpdate ? timeAgo(deviceStore.lastUpdate, now) : '…' }}
       </div>
@@ -25,7 +25,7 @@
       <button v-for="(label,key) in kinds" :key="key" :aria-pressed="kind === key"
         @click="kind = key">{{ label }}</button>
     </div>
-    <v-text-field v-model="search" prepend-inner-icon="mdi-magnify" placeholder="Название или место"
+    <v-text-field v-model="search" prepend-inner-icon="mdi-magnify" placeholder="Название, логин или место"
       density="compact" variant="outlined" bg-color="white" rounded="lg" hide-details clearable />
   </div>
 
@@ -82,7 +82,7 @@ const formOpen = ref(false)
 const filter = ref('all')
 const search = ref('')
 const kind = ref('all')
-const kinds = { all: 'Все типы', station: 'Школьные лаборатории', esp: 'Биореакторы', demo: 'Виртуальные', real: 'Реальные' }
+const kinds = { all: 'Все типы', station: 'Школьные лаборатории', esp: 'Биореакторы' }
 
 const tiles = computed(() => {
   const s = deviceStore.summary
@@ -97,9 +97,7 @@ const tiles = computed(() => {
 const visible = computed(() => {
   const query = (search.value || '').trim().toLowerCase()
   return sortDevices(deviceStore.devices).filter((d) => {
-    if (kind.value === 'demo' && !d.status?.demo) return false
-    if (kind.value === 'real' && d.status?.demo) return false
-    if (['esp','station'].includes(kind.value) && family(d) !== kind.value) return false
+    if (kind.value !== 'all' && family(d) !== kind.value) return false
     if (filter.value === 'online' && !d.online) return false
     if (['warning', 'offline'].includes(filter.value) && d.state !== filter.value) return false
     if (!query) return true
@@ -121,4 +119,16 @@ const visible = computed(() => {
 .families button {padding:8px 18px;border-radius:24px;color:#475f6e;font-size:14px;font-weight:600}
 .families button[aria-pressed=true] {background:#143747;color:white}
 @media(max-width:810px){.totals {grid-template-columns:repeat(2,1fr);gap:8px}.totals button {padding:12px;gap:4px 9px}.totals span {font-size:12px}.families button{padding:7px 12px}.tools .v-input {max-width:none}}
+@media (max-width: 599px) {
+  .overview-heading > div:first-child {width:100%}
+  .overview-heading :deep(.v-spacer) {display:none}
+  .overview-heading :deep(.v-btn) {flex:1; padding-inline:6px; font-size:13px}
+  .families {display:grid; grid-template-columns:auto 1fr auto; width:100%; gap:2px}
+  .families button {padding:8px 6px; font-size:13px; line-height:1.2}
+}
+@media (max-width: 359px) {
+  .overview-heading :deep(.v-btn) {font-size:12px}
+  .overview-heading :deep(.v-btn__prepend) {display:none}
+  .families button {font-size:12px}
+}
 </style>

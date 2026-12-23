@@ -6,10 +6,7 @@
       <StateChip :device="device" />
     </div>
     <h2>{{ deviceTitle(device) }}</h2>
-    <p class="location">
-      <template v-if="status.demo">{{ ['Виртуальный прибор', device.location || device.description].filter(Boolean).join(' · ') }}</template>
-      <template v-else>{{ device.location || device.description || 'Место не указано' }}</template>
-    </p>
+    <p v-if="device.location || device.description" class="location">{{ device.location || device.description }}</p>
     <div class="readings" v-if="reading">
       <div v-for="m in values" :key="m.title">
         <small>{{ m.title }}</small>
